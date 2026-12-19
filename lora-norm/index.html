@@ -16,6 +16,7 @@
   <meta name="citation_author" content="Zhuoheng Han">
   <meta name="citation_author" content="Houfeng Wang">
   <meta name="citation_author" content="Lizi Liao">
+  <meta name="citation_conference_title" content="International Conference on Learning Representations">
   <meta name="citation_publication_date" content="2026/10/01">
   <meta name="citation_arxiv_id" content="2610.02067">
   <meta name="citation_pdf_url" content="https://arxiv.org/pdf/2610.02067">
@@ -48,7 +49,7 @@
       <div class="spectrum-bottom"><div class="legend"><span><i class="ghost-key"></i>Original</span><span><i class="norm-key"></i>Current gains</span></div><div class="mass-readout">Σ gains <span id="mass-value">1.000</span><span id="mass-status"></span></div></div>
       <p class="figure-note">Schematic spectrum · HNS 4+1 · log scale</p>
       <p class="method-tagline">No calibration data. No retraining. No inference overhead.</p>
-      <details class="method-details"><summary>Method details</summary><div class="details-grid"><div class="equations"><p>x⁽⁰⁾ = σ / max(‖σ‖₂, 10⁻⁷)</p><p>f<sub>fast</sub>(x) = x(3.4445 − 4.7750x² + 2.0315x⁴)</p><p>f<sub>stable</sub>(x) = x(2 − 1.5x² + 0.5x⁴)</p><p>tᵢ = max(xᵢ<sup>out</sup>, 0) · Σⱼσⱼ / Σⱼmax(xⱼ<sup>out</sup>, 0)</p></div><p>Four fast steps, one stable step, then nuclear-norm restoration. The original directions, scaling, and rank budget stay fixed; Frobenius norm and functional energy can change.</p></div><a href="assets/method.png" target="_blank" rel="noopener"><img src="assets/method.png" width="1800" height="1182" loading="lazy" alt="Full method figure: low-rank decomposition, hybrid Newton–Schulz gain normalization, nuclear-norm restoration, and reconstruction."></a></details>
+      <details class="method-details"><summary>Method details</summary><div class="details-grid"><div class="equations"><p>x⁽⁰⁾ = σ / max(‖σ‖₂, 10⁻⁷)</p><p>f<sub>fast</sub>(x) = x(3.4445 − 4.7750x² + 2.0315x⁴)</p><p>f<sub>stable</sub>(x) = x(2 − 1.5x² + 0.5x⁴)</p><p>tᵢ = max(xᵢ<sup>out</sup>, 0) · Σⱼσⱼ / Σⱼmax(xⱼ<sup>out</sup>, 0)</p></div><p>Four fast steps, one stable step, then nuclear-norm restoration. The original directions, scaling, and rank budget stay fixed; Frobenius norm and functional energy can change.</p></div><a href="assets/method.png" target="_blank" rel="noopener"><img src="assets/method.png" width="2000" height="1250" loading="lazy" alt="Full method figure. Step 1: SVD separates a trained LoRA update into directions and imbalanced gains. Step 2: the gains are scaled to unit norm, rebalanced by the hybrid Newton–Schulz map, and rescaled to the original nuclear norm. Step 3: the new gains are folded back into a standard LoRA pair with no inference overhead."></a></details>
     </section>
     <section id="results" class="results wrap">
       <div class="section-heading"><h2>Results</h2><span>18 adapters · 2 backbones · 3 tasks · 3 runs</span></div>
@@ -66,19 +67,19 @@
       <div class="section-heading"><h2>What changes?</h2><button id="replay-diagnostics" class="plain-button">Replay</button></div>
       <div class="diagnostic-grid" id="diagnostics"><article><h3>Functional participation ratio</h3><div class="diagnostic-values"><span>2.02</span><span class="norm-text">7.35</span></div><svg id="pr-chart" viewBox="0 0 430 150" role="img" aria-label="Mean module-median functional participation ratio increases from 2.02 to 7.35, out of rank 16."></svg></article><article><h3>Functional energy / LoRA</h3><div class="diagnostic-values"><span>1.0000</span><span class="norm-text">0.0972</span></div><svg id="energy-chart" viewBox="0 0 430 150" role="img" aria-label="Mean functional-energy ratio relative to LoRA decreases from 1 to 0.0972."></svg></article></div>
       <p class="figure-note">18-checkpoint means under fixed frozen-base inputs. Motion connects measured endpoints.</p>
-      <p class="analysis-line">Energy-matched scaling recovers much of the gain. Stronger functional equalization does not consistently help.</p>
+      <p class="analysis-line">Trained LoRA updates are imbalanced and stronger than needed. Energy-matched scaling recovers most of the benefit, and stronger functional equalization adds no consistent gain: rebalancing is best viewed as a data-free way to set update strength, not an objective in itself.</p>
       <details><summary>Matched-strength controls</summary><div class="table-scroll" tabindex="0" role="region" aria-label="Matched-strength controls"><table><thead><tr><th scope="col">Method</th><th scope="col">Target (%)</th><th scope="col">Off (%)</th><th scope="col">FG (pp)</th></tr></thead><tbody id="control-table"></tbody></table></div><p class="detail-note">Scalar-E and Flat-E use activation statistics. Targets for matching come from LoRA-Norm. These controls do not establish a general spectral-shape advantage beyond energy matching.</p><a href="assets/matched-strength.svg" target="_blank" rel="noopener"><img src="assets/matched-strength.svg" loading="lazy" alt="Paired differences against matched-strength controls with 95 percent checkpoint-bootstrap intervals."></a></details>
       <details><summary>Stronger functional equalization</summary><a href="assets/functional-equalization.svg" target="_blank" rel="noopener"><img src="assets/functional-equalization.svg" loading="lazy" alt="Stronger activation-aware equalization increases participation ratio without consistent additional gains in Target or Off."></a></details>
     </section>
-    <section id="citation" class="citation wrap"><div class="section-heading"><h2>Citation</h2><button id="copy-citation" class="button">Copy BibTeX</button></div><details><summary>Show BibTeX</summary><pre><code id="bibtex">@misc{tian2026learndirectionsnormalizegains,
+    <section id="citation" class="citation wrap"><div class="section-heading"><h2>Citation</h2><button id="copy-citation" class="button">Copy BibTeX</button></div><details><summary>Show BibTeX</summary><pre><code id="bibtex">@inproceedings{tian2027learndirectionsnormalizegains,
   title={Learn the Directions, Normalize the Gains:
          Post-Training Normalization for LoRA},
   author={Zailong Tian and Yanzhe Chen and Zhuoheng Han
           and Houfeng Wang and Lizi Liao},
-  year={2026},
+  booktitle={International Conference on Learning Representations},
+  year={2027},
   eprint={2610.02067},
   archivePrefix={arXiv},
-  primaryClass={cs.LG},
   url={https://arxiv.org/abs/2610.02067}
 }</code></pre></details><p id="copy-status" aria-live="polite"></p></section>
   </main>
