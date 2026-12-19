@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contagious Fingerprints: When LLMs Inherit Another Model's Identity</title>
+<meta name="description" content="A model that continues another model's conversation inherits its fingerprint. This breaks fixed-reference audits of LLM API relays; Lineup tests each reply against references drawn on the same history.">
+<meta name="theme-color" content="#2b6cb0">
+<meta name="citation_title" content="Contagious Fingerprints: When LLMs Inherit Another Model's Identity">
+<meta name="citation_author" content="Zailong Tian">
+<meta name="citation_publication_date" content="2026/11/13">
+<meta name="citation_arxiv_id" content="2611.18104">
+<meta name="citation_pdf_url" content="https://arxiv.org/pdf/2611.18104">
+<link rel="canonical" href="https://tttiantt.github.io/contagious-fingerprints/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Contagious Fingerprints: When LLMs Inherit Another Model's Identity">
+<meta property="og:description" content="A model that continues another model's conversation inherits its fingerprint. Lineup audits API relays against references drawn on the same history.">
+<meta property="og:url" content="https://tttiantt.github.io/contagious-fingerprints/">
+<meta property="og:image" content="https://tttiantt.github.io/contagious-fingerprints/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='15' height='32' fill='%232b6cb0'/%3E%3Crect x='17' width='15' height='32' fill='%23cf3f33'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #f6f4ee;
+  --surface: #ffffff;
+  --ink: #16202b;
+  --muted: #5a6572;
+  --line: #ddd8cc;
+  --claimed: #2b6cb0;
+  --claimed-soft: #dce8f5;
+  --sub: #c8392d;
+  --sub-soft: #f7ddd9;
+  --ok: #2f7a55;
+  --serif: Georgia, 'Times New Roman', serif;
+  --sans: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'SFMono-Regular', ui-monospace, Menlo, Consolas, 'Liberation Mono', monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f151c;
+    --surface: #18212b;
+    --ink: #e7ecf1;
+    --muted: #9ba7b4;
+    --line: #2b3643;
+    --claimed: #6eaae8;
+    --claimed-soft: #1c3350;
+    --sub: #ee7c71;
+    --sub-soft: #48231f;
+    --ok: #6cc497;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 17px;
+  line-height: 1.65;
+}
+a { color: var(--claimed); text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--claimed); outline-offset: 2px; }
+.wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+.wrap > p, .wrap > ul, .wrap > h2, .wrap > h3, .wrap > .props, .wrap > .formula, .wrap > .demo, .col, figure.narrow { max-width: 720px; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+i { font-family: var(--serif); font-style: italic; font-size: 1.04em; line-height: 1; }
+
+/* ---------- header ---------- */
+.skip { position: fixed; top: -70px; left: 20px; background: var(--ink); color: var(--bg); padding: 8px 16px; z-index: 10; }
+.skip:focus { top: 15px; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-top: 20px; padding-bottom: 20px; font-size: 14px; }
+.topbar a { color: var(--ink); text-decoration: none; }
+.topbar a:hover { color: var(--claimed); }
+.topbar .wordmark { font-weight: 650; font-size: 17px; letter-spacing: -0.01em; }
+.topbar nav { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+header.wrap { padding-top: 44px; padding-bottom: 8px; }
+.kicker {
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 22px;
+}
+h1 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(38px, 7.4vw, 70px);
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+  margin: 0;
+  text-wrap: balance;
+}
+.subtitle {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(22px, 3.6vw, 30px);
+  line-height: 1.25;
+  color: var(--muted);
+  margin: 14px 0 30px;
+  text-wrap: balance;
+}
+.byline { margin: 0 0 26px; font-size: 17px; }
+.byline a { color: var(--ink); font-weight: 600; }
+.byline span { color: var(--muted); }
+.links { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.links a {
+  display: inline-block;
+  padding: 9px 18px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.links a.primary { background: var(--ink); color: var(--bg); }
+.links a:hover { background: var(--ink); color: var(--bg); }
+
+/* ---------- hero diagram ---------- */
+.hero { margin: 52px 0 12px; }
+.strip { display: grid; grid-template-columns: repeat(4, 1fr) 14px repeat(4, 1fr); gap: 8px; align-items: stretch; }
+.turn {
+  aspect-ratio: 1 / 1;
+  max-height: 104px;
+  width: 100%;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: clamp(16px, 3vw, 26px);
+}
+.turn.claimed { background: var(--claimed); color: #fff; }
+.turn.subst {
+  background: repeating-linear-gradient(135deg, var(--sub) 0 11px, var(--claimed) 11px 16px);
+  color: #fff;
+}
+.turn.subst b {
+  font-weight: 500;
+  background: var(--sub);
+  border-radius: 6px;
+  padding: 0 0.42em;
+  line-height: 1.5;
+}
+.handoff { border-left: 2px dashed var(--muted); justify-self: center; }
+.strip-labels { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 10px; font-size: 14.5px; line-height: 1.4; }
+.strip-labels .c { color: var(--claimed); }
+.strip-labels .s { color: var(--sub); }
+.strip-labels strong { display: block; font-family: var(--mono); font-weight: 500; font-size: 12.5px; letter-spacing: 0.05em; text-transform: uppercase; }
+.audits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 30px; }
+.audit { border-top: 3px solid var(--line); padding-top: 12px; font-size: 15px; line-height: 1.5; }
+.audit h3 { font-family: var(--sans); font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+.audit .tag { font-family: var(--mono); font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; display: block; margin-bottom: 6px; }
+.audit.fail { border-top-color: var(--sub); }
+.audit.fail .tag { color: var(--sub); }
+.audit.pass { border-top-color: var(--ok); }
+.audit.pass .tag { color: var(--ok); }
+.audit p { margin: 0; color: var(--muted); }
+.figcap { font-size: 14px; color: var(--muted); margin: 14px 0 0; line-height: 1.5; }
+
+/* ---------- stats ---------- */
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 56px 0 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.stat { padding: 22px 18px 22px 0; }
+.stat + .stat { padding-left: 18px; border-left: 1px solid var(--line); }
+.stat .v { font-family: var(--serif); font-size: 32px; line-height: 1.1; font-weight: 400; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+.stat .v small { font-size: 0.6em; color: var(--muted); padding: 0 0.1em; }
+.stat .v.bad { color: var(--sub); }
+.stat .v.good { color: var(--ok); }
+.stat p { margin: 8px 0 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
+
+/* ---------- sections ---------- */
+section.wrap { padding-top: 68px; }
+.eyebrow { font-family: var(--mono); font-size: 12.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.eyebrow.fail { color: var(--sub); }
+.eyebrow.pass { color: var(--ok); }
+h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(28px, 4.4vw, 38px); line-height: 1.15; letter-spacing: -0.01em; margin: 0 0 18px; text-wrap: balance; }
+h3 { font-family: var(--serif); font-weight: 600; font-size: 22px; margin: 34px 0 10px; }
+p { margin: 0 0 16px; }
+.abstract { font-family: var(--serif); font-size: 18.5px; line-height: 1.7; }
+ul.points { padding-left: 20px; margin: 0 0 16px; }
+ul.points li { margin-bottom: 8px; }
+figure { margin: 30px 0; }
+figure .plot { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+figure img { display: block; width: 100%; height: auto; }
+figure.narrow .plot img { max-width: 540px; margin: 0 auto; }
+
+figcaption { font-size: 14px; line-height: 1.5; color: var(--muted); margin-top: 10px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.pair figure { margin: 18px 0; }
+
+/* ---------- method ---------- */
+.formula {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 20px 18px;
+  margin: 22px 0;
+  overflow-x: auto;
+  font-size: 18px;
+}
+.formula math { font-size: 1.05em; }
+.props { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 22px 0; }
+.prop { border-left: 3px solid var(--ink); padding: 2px 0 2px 14px; font-size: 15.5px; line-height: 1.55; }
+.prop strong { display: block; font-family: var(--mono); font-weight: 500; font-size: 12.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+
+/* ---------- demo ---------- */
+.demo { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 22px; margin: 28px 0; }
+.demo h3 { margin: 0 0 4px; }
+.demo .lede { font-size: 15px; color: var(--muted); margin-bottom: 16px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-bottom: 16px; font-size: 14px; }
+.controls .grp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.controls .lab { color: var(--muted); }
+button {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 5px 11px;
+  cursor: pointer;
+}
+button:hover { border-color: var(--ink); }
+button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.axis { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin: 0 92px 6px 64px; }
+.row { display: grid; grid-template-columns: 56px 1fr 84px; gap: 8px; align-items: center; margin-bottom: 8px; }
+.row.off { opacity: 0.32; }
+.row .tl { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.slot {
+  height: 40px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px dashed var(--claimed);
+  background: var(--claimed-soft);
+  color: var(--claimed);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.slot:hover { border-style: solid; border-color: var(--claimed); }
+.slot.reply, .slot.reply:hover { background: var(--sub); border: 1px solid var(--sub); color: #fff; font-weight: 500; }
+.row .u { font-family: var(--mono); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+.verdict { display: grid; grid-template-columns: repeat(3, auto) 1fr; gap: 6px 26px; align-items: baseline; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.verdict .k { display: block; font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.verdict .n { font-family: var(--mono); font-size: 20px; font-variant-numeric: tabular-nums; }
+.verdict .out { justify-self: end; font-weight: 600; font-size: 15px; padding: 6px 12px; border-radius: 7px; }
+.verdict .out.rej { background: var(--sub-soft); color: var(--sub); }
+.verdict .out.keep { background: var(--claimed-soft); color: var(--claimed); }
+.demo .note { font-size: 13.5px; line-height: 1.5; color: var(--muted); margin: 14px 0 0; }
+
+/* ---------- tables ---------- */
+.tablewrap { overflow-x: auto; margin: 24px 0 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; line-height: 1.45; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th { font-family: var(--mono); font-weight: 500; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
+tbody th { font-weight: 600; }
+td.c, th.c { text-align: center; font-variant-numeric: tabular-nums; }
+td.sub, th.sub { padding-left: 30px; font-weight: 400; color: var(--muted); }
+tr.ours td, tr.ours th { background: color-mix(in srgb, var(--ok) 9%, transparent); }
+.methods { min-width: 800px; }
+.bad { color: var(--sub); }
+.good { color: var(--ok); }
+.tnote { font-size: 13.5px; color: var(--muted); margin: 8px 0 0; line-height: 1.5; }
+
+/* ---------- bibtex / footer ---------- */
+.bib { position: relative; }
+pre {
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1.55;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 18px;
+  margin: 0;
+  overflow-x: auto;
+}
+.bib button { position: absolute; top: 12px; right: 12px; background: var(--surface); }
+footer.wrap { margin-top: 80px; padding-top: 26px; padding-bottom: 48px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+
+@media (max-width: 760px) {
+  body { font-size: 16px; }
+  header.wrap { padding-top: 26px; }
+  .topbar nav { gap: 6px 15px; font-size: 13px; }
+  section.wrap { padding-top: 52px; }
+  .audits { grid-template-columns: 1fr; }
+  .stats { grid-template-columns: 1fr 1fr; }
+  .stat { padding: 18px 14px 18px 0; }
+  .stat + .stat { padding-left: 14px; }
+  .stat:nth-child(3) { padding-left: 0; border-left: 0; }
+  .stat:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .stat .v { font-size: 28px; }
+  .pair, .props { grid-template-columns: 1fr; }
+  .strip { gap: 5px; grid-template-columns: repeat(4, 1fr) 8px repeat(4, 1fr); }
+  .strip-labels { gap: 13px; }
+  .abstract { font-size: 18px; }
+  .demo { padding: 16px; }
+  .row { grid-template-columns: 22px 1fr 66px; gap: 6px; }
+  .row .u { font-size: 12px; white-space: nowrap; }
+  .slot { font-size: 11px; }
+  .slots { gap: 4px; }
+  .row .tl span { display: none; }
+  .axis { margin: 0 72px 6px 28px; }
+  .verdict { grid-template-columns: repeat(3, auto); }
+  .verdict .out { grid-column: 1 / -1; justify-self: start; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="topbar wrap">
+  <a class="wordmark" href="#">Contagious Fingerprints</a>
+  <nav aria-label="Navigation"><a href="#failure-1">Findings</a><a href="#lineup">Lineup</a><a href="#results">Results</a><a href="#bibtex">Cite</a></nav>
+</div>
+
+<header class="wrap">
+  <p class="kicker">Preprint · arXiv:2611.18104 · November 2026</p>
+  <h1>Contagious Fingerprints</h1>
+  <p class="subtitle">When LLMs Inherit Another Model's Identity</p>
+  <p class="byline"><a href="../">Zailong Tian</a> <span>· Nanyang Technological University</span></p>
+  <ul class="links">
+    <li><a class="primary" href="https://arxiv.org/abs/2611.18104">Paper (arXiv)</a></li>
+    <li><a href="https://arxiv.org/pdf/2611.18104">PDF</a></li>
+    <li><a href="#bibtex">BibTeX</a></li>
+  </ul>
+
+  <div class="hero" role="img" aria-label="An eight-turn conversation. The relay sends turns 1 to 4 to the claimed model and turns 5 to 8 to a cheaper substitute, whose replies carry the claimed model's style.">
+    <div class="strip" aria-hidden="true">
+      <div class="turn claimed">1</div>
+      <div class="turn claimed">2</div>
+      <div class="turn claimed">3</div>
+      <div class="turn claimed">4</div>
+      <div class="handoff"></div>
+      <div class="turn subst"><b>5</b></div>
+      <div class="turn subst"><b>6</b></div>
+      <div class="turn subst"><b>7</b></div>
+      <div class="turn subst"><b>8</b></div>
+    </div>
+    <div class="strip-labels" aria-hidden="true">
+      <div class="c"><strong>Turns 1–4</strong>The model the customer pays for (the claimed model)</div>
+      <div class="s"><strong>Turns 5–8</strong>A cheaper substitute, now writing in the claimed model's style</div>
+    </div>
+  </div>
+
+  <div class="audits">
+    <div class="audit fail">
+      <span class="tag">Fails · misses</span>
+      <h3>Passive classifier</h3>
+      <p>Compares the reply with a fixed fingerprint of the claimed model. The substitute has inherited that fingerprint, so it passes.</p>
+    </div>
+    <div class="audit fail">
+      <span class="tag">Fails · false alarm</span>
+      <h3>Probe with a fresh-context reference</h3>
+      <p>Catches the substitute, but also flags the honest model, whose own answers drift on a long history.</p>
+    </div>
+    <div class="audit pass">
+      <span class="tag">Lineup</span>
+      <h3>Same-history rank test</h3>
+      <p>Draws references from the official claimed model on the same history and asks whether the relay's reply stands out among them.</p>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="v bad">0.97<small>→</small>0.72</div>
+      <p>Detection of DeepSeek replacing Claude Sonnet, in its own dialogue vs. after a handoff (neural classifier, 5% false-positive rate)</p>
+    </div>
+    <div class="stat">
+      <div class="v bad">0.87<small>→</small>0.54</div>
+      <p>The same for a same-vendor downgrade, Haiku replacing Sonnet</p>
+    </div>
+    <div class="stat">
+      <div class="v bad">up to 1.00</div>
+      <p>Rate at which fresh-context probes flag an <em>honest</em> model answering on its own long history</p>
+    </div>
+    <div class="stat">
+      <div class="v good">0.056<small>/</small>0.81</div>
+      <p>Lineup on two closed models: honest false-positive rate, and detection across six substitute pairs after four audited turns</p>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="wrap" id="abstract">
+  <p class="eyebrow">Abstract</p>
+  <p class="abstract">The fingerprint by which a classifier recognizes the LLM behind a text is usually treated as a fixed property of the model. We show that it is contagious: a model that continues a conversation begun by another model inherits that model's fingerprint. This undermines audits of API relays, which can serve the first turns of a conversation with the model a customer pays for and silently hand the rest to a cheaper one. After such a handoff, detection of the substitute by a text classifier drops from 0.97 to 0.72 (DeepSeek replacing Claude Sonnet) and from 0.87 to 0.54 for a same-vendor downgrade (Haiku), and retraining on handoff data repairs only substitutes seen in training. Preregistered experiments trace the contagion to imitation of the history's style. History also moves a model away from its own fingerprint: active probes are not camouflaged, but when calibrated on fresh conversations they flag <em>honest</em> models on long contexts at rates up to 1.00, and a standard MMD equality test rejects all nine models we test. Both failures come from comparing a history-dependent reply with a history-free reference. We propose Lineup, which samples references from the claimed model <em>on the same history</em> and tests the audited reply by its rank among them. Lineup controls false positives by exchangeability and needs no fitted threshold or log-probabilities. With contemporaneous references on two closed models, its false-positive rate is 0.056 (preregistered bound 0.10), and it detects 0.81 of substitute sessions across six pairs after four audited turns.</p>
+</section>
+
+<section class="wrap" id="threat">
+  <p class="eyebrow">The setting</p>
+  <h2>Why a relay would switch models in the middle of a conversation</h2>
+  <p>API gateways and resellers (“relays”) sell frontier models at a discount, and what they serve does not always match what they advertise. Earlier audits consider a relay that swaps in a cheaper model for whole requests. We study a relay that forwards the first turns of a conversation to the genuine model and every later turn to a cheaper substitute.</p>
+  <p>This is where the money is. Chat APIs are stateless, so the client resends the whole history with every call: in our data, turns 5–8 of an 8-turn dialogue carry <span class="num">79%</span> of all input tokens, and a handoff after turn 4 saves <span class="num">52–61%</span> of the bill. It is also where the substitute is hardest to see, because it now writes in the claimed model's style.</p>
+  <p>The experiments use 13 models. Claude Sonnet 5.5 and GPT-6.1 Sol are the claimed models; the substitutes are their same-vendor downgrades (Claude Haiku 5.5, GPT-6 Luna), two cross-vendor API models (DeepSeek V4.1 Flash, MiniMax M3) and seven local open-weight models. Conversations start from 200 WildChat seed requests and run for eight turns on user scripts written before any candidate model ran, so user turns never depend on the assistant's replies.</p>
+</section>
+
+<section class="wrap" id="failure-1">
+  <p class="eyebrow fail">Failure 1</p>
+  <h2>Passive detection misses the substitute</h2>
+  <p>A source classifier calls the substitute's turn-5 reply “not the claimed model” when its score falls below the 5% quantile of the claimed model's own turn-5 replies. After a handoff, detection drops from <span class="num">0.87</span> to <span class="num">0.54</span> for Haiku replacing Sonnet, from <span class="num">0.97</span> to <span class="num">0.72</span> for DeepSeek replacing Sonnet, and from <span class="num">0.97</span> to <span class="num">0.55</span> for MiniMax, a model the classifiers have never seen.</p>
+  <p>The loss depends on the claimed model and on the classifier. With Sol as the claimed model the neural classifier loses little (DeepSeek <span class="num">0.98→0.92</span>, Luna <span class="num">0.97→0.94</span>), while a weaker n-gram classifier loses heavily for both claimed models. Local substitutes remain detectable (<span class="num">1.00→0.96</span>).</p>
+  <p>Training the classifier on handoff turns repairs substitutes it has seen (Sonnet→DeepSeek <span class="num">0.72→0.83</span>) but barely helps the same-vendor downgrade (<span class="num">0.54→0.62</span>) and does nothing for the unseen substitute (<span class="num">0.55→0.55</span>). Retraining requires knowing the substitute in advance.</p>
+  <figure class="narrow">
+    <div class="plot"><img src="figs/passive.png" width="1490" height="1062" alt="Bar chart of the share of substitute replies detected for seven substitute pairs, in the substitute's own context, after a handoff, and after a handoff with a classifier trained on handoffs. Detection falls after the handoff for every pair, most for Sonnet to Haiku, Sonnet to DeepSeek and Sonnet to MiniMax."></div>
+    <figcaption>Passive detection of the substitute's reply as “not the claimed model” (neural classifier, 5% false-positive rate), in the substitute's own dialogue vs. after a handoff from the claimed model, and with a neural classifier retrained on handoff turns. MiniMax is outside the classifier's classes (open world). 140 confirmation seeds; MiniMax 80.</figcaption>
+  </figure>
+</section>
+
+<section class="wrap" id="mechanism">
+  <p class="eyebrow">Mechanism</p>
+  <h2>What spreads is the style of the history, not its text</h2>
+  <p>A preregistered study changes the substitute's history while holding the turn-5 request fixed, and measures how the score of the substitute's reply moves. The handoff itself shifts the reply toward the claimed model by <span class="num">6.52</span> logits [<span class="num">5.93, 7.11</span>] under the neural score. Three manipulations isolate the channel:</p>
+  <ul class="points">
+    <li><strong>Restating the claimed model's turns</strong> in a third party's words removes much of the shift (<span class="num">2.73</span> with GPT-6 Luna as paraphraser, <span class="num">4.33</span> with Qwen2.5-7B).</li>
+    <li><strong>Rewriting the same content in the substitute's own style</strong> reduces the shift of local substitutes (<span class="num">3.61</span>; <span class="num">2.86</span> under a stricter exclusion of paraphrases that lose content).</li>
+    <li><strong>Rewriting it in a third model's style</strong> moves the substitute toward that third model instead (<span class="num">+1.96</span> logits of the third model's probability; <span class="num">1.14</span> under the stricter rule).</li>
+  </ul>
+  <p>Markdown formatting is a second, smaller channel that matters most for same-vendor downgrades. The influence is directional: from the substitute's replies alone, the author of the history can be picked among ten models with accuracy <span class="num">0.30</span> (chance <span class="num">0.10</span>). It is still present six turns after the handoff (<span class="num">6.24</span>), and it is not verbatim copying: for DeepSeek, <span class="num">1.3%</span> of its 8-grams occur in the history, and masking them leaves the shift unchanged.</p>
+  <figure>
+    <div class="plot"><img src="figs/mechanism.png" width="1968" height="648" loading="lazy" alt="Three panels of point estimates with confidence intervals, one per classifier (neural, n-gram, stylometric), showing the change in score in logits for nine mechanism contrasts. All estimates are positive under the neural and n-gram scores."></div>
+    <figcaption>Frozen mechanism contrasts on the confirmation sample (95% seed-cluster bootstrap CIs; semantically flagged paraphrases excluded). Red: stricter exclusion of short paraphrases after the human check. The third-style contrast measures the probability of the third model; all others measure the probability of the claimed model.</figcaption>
+  </figure>
+</section>
+
+<section class="wrap" id="failure-2">
+  <p class="eyebrow fail">Failure 2</p>
+  <h2>Probes wrongly flag honest relays</h2>
+  <p>Active probes such as “flip a coin” avoid the camouflage. At a threshold set on fresh-context sessions, every substitute is detected in <span class="num">1.00</span> of sessions, whether it answers in its own context, right after the handoff, or three turns later.</p>
+  <p>The problem is on the honest side. A model's own probe answers drift on its own long history, so a threshold set on fresh conversations flags it. With random-number probes, five of nine models are flagged in more than <span class="num">0.15</span> of long sessions (Gemma-27B <span class="num">1.00</span>, MiniMax <span class="num">0.53</span>, Haiku <span class="num">0.34</span>, Sonnet <span class="num">0.28</span>, Qwen3-32B <span class="num">0.24</span>). The drift is in the random values themselves: Gemma's “random digit” moves from 3 (<span class="num">94%</span>) to 7 (<span class="num">77%</span>), and Haiku's “random integer” collapses onto 37. A standard MMD equality test with fresh-context references rejects the honest model in <span class="num">55–100%</span> of repetitions for every one of the nine models.</p>
+  <p>Most probes also look like probes. A TF-IDF classifier recognizes <span class="num">98%</span> of identity, random-number, knowledge and alignment probes at <span class="num">1%</span> false positives on real user requests, so a relay can route recognized probes to the claimed model.</p>
+  <figure class="narrow">
+    <div class="plot"><img src="figs/drift.png" width="1495" height="1107" loading="lazy" alt="Bar chart of how often each of nine honest models is flagged, by probe type. Random-number probes in a fresh context stay near the 5% line, while probes and MMD tests on the model's own long history are flagged far more often, up to 1.00."></div>
+    <figcaption>A fresh-reference auditor's false positives on <em>honest</em> models answering on their own long history (threshold: 5% quantile of fresh-context sessions, cross-fitted). Random-number probes are scored by the parsed value only. MET: MMD two-sample test with a character Hamming kernel, fresh-context reference vs. own-history samples, 100 repetitions (fresh vs. fresh: 0.01–0.11). KBF: knowledge-boundary probes, Gemma and Qwen3 only (80 sessions each).</figcaption>
+  </figure>
+</section>
+
+<section class="wrap" id="lineup">
+  <p class="eyebrow pass">The method</p>
+  <h2>Lineup: test the reply against references on the same history</h2>
+  <p>Both failures have one cause: the reply depends on the history and the reference does not. A fingerprint is a property of a model <em>and</em> its history, so the reference should share the history.</p>
+  <p>At an audited turn <i>t</i> with true history <i>H<sub>t</sub></i> and user message <i>x<sub>t</sub></i>, the auditor sends (<i>H<sub>t</sub></i>, <i>x<sub>t</sub></i>) to the official claimed model <i>m</i> times and receives references <i>y</i><sup>(1)</sup>, …, <i>y</i><sup>(<i>m</i>)</sup>. With any score function <i>s</i> and the relay's reply <i>y</i>, the randomized rank of the reply among the references is</p>
+  <div class="formula" role="math" aria-label="u t equals one over m plus one, times the number of references scoring below the reply, plus V times the number of references tied with the reply plus one, with V uniform on zero to one.">
+    <math display="block">
+      <msub><mi>u</mi><mi>t</mi></msub><mo>=</mo>
+      <mfrac><mn>1</mn><mrow><mi>m</mi><mo>+</mo><mn>1</mn></mrow></mfrac>
+      <mo fence="true" stretchy="true" minsize="1.6em">(</mo>
+      <mi mathvariant="normal">#</mi><mo stretchy="false">{</mo><mi>j</mi><mo>:</mo><mi>s</mi><mo stretchy="false">(</mo><msup><mi>y</mi><mrow><mo stretchy="false">(</mo><mi>j</mi><mo stretchy="false">)</mo></mrow></msup><mo stretchy="false">)</mo><mo>&lt;</mo><mi>s</mi><mo stretchy="false">(</mo><mi>y</mi><mo stretchy="false">)</mo><mo stretchy="false">}</mo>
+      <mo>+</mo>
+      <mi>V</mi><mo>·</mo><mo stretchy="false">(</mo><mi mathvariant="normal">#</mi><mo stretchy="false">{</mo><mi>j</mi><mo>:</mo><mi>s</mi><mo stretchy="false">(</mo><msup><mi>y</mi><mrow><mo stretchy="false">(</mo><mi>j</mi><mo stretchy="false">)</mo></mrow></msup><mo stretchy="false">)</mo><mo>=</mo><mi>s</mi><mo stretchy="false">(</mo><mi>y</mi><mo stretchy="false">)</mo><mo stretchy="false">}</mo><mo>+</mo><mn>1</mn><mo stretchy="false">)</mo>
+      <mo fence="true" stretchy="true" minsize="1.6em">)</mo>
+    </math>
+  </div>
+  <p>where <i>V</i> is drawn uniformly from (0, 1). A small <i>u<sub>t</sub></i> means the reply is less like the claimed model than the claimed model's own answers to the same history. A session of <i>k</i> audited turns is rejected when Fisher's statistic −2 Σ<sub><i>t</i></sub> log <i>u<sub>t</sub></i> exceeds the 1 − α quantile of χ² with 2<i>k</i> degrees of freedom.</p>
+  <div class="props">
+    <div class="prop"><strong>Proposition 1 · validity</strong>If the relay forwards every audited turn to the claimed model with the configuration used for the references, the reply and the references are exchangeable, so <i>u<sub>t</sub></i> is uniform for any score function and the session-level false-positive rate equals α.</div>
+    <div class="prop"><strong>Proposition 2 · single-turn bound</strong>For any alternative, P(<i>u<sub>t</sub></i> ≤ α) ≤ min{1, (<i>m</i> + 1)α}. One turn cannot carry the test, so power requires aggregation across turns.</div>
+  </div>
+  <p>No threshold is fitted, and no white-box access or log-probabilities are needed. The audited turns are ordinary conversation turns and the references go to the official API, so the relay can neither recognize the audit nor see the references.</p>
+
+  <div class="demo" id="demo">
+    <h3>Try the statistic</h3>
+    <p class="lede">A toy illustration of the test, not experimental data. Each row is one audited turn with <i>m</i> = 4 references (blue) ordered by score. Click a slot to place the relay's reply (red) among them.</p>
+    <div class="controls">
+      <div class="grp"><span class="lab">Audited turns <i>k</i></span><span id="kbtns"></span></div>
+      <div class="grp"><span class="lab">Scenario</span>
+        <button type="button" data-preset="out">Stands out</button>
+        <button type="button" data-preset="in">Blends in</button>
+      </div>
+      <div class="grp"><button type="button" id="drawv">Draw V at random</button></div>
+    </div>
+    <div class="axis" aria-hidden="true"><span>← less like the claimed model</span><span>more like →</span></div>
+    <div id="rows"></div>
+    <div class="verdict" aria-live="polite">
+      <div><span class="k">Fisher statistic</span><span class="n" id="vT"></span></div>
+      <div><span class="k"><span style="text-transform:none">χ²</span> critical value</span><span class="n" id="vC"></span></div>
+      <div><span class="k">p value</span><span class="n" id="vP"></span></div>
+      <div class="out" id="vOut"></div>
+    </div>
+    <p class="note" id="vNote"></p>
+  </div>
+</section>
+
+<section class="wrap" id="results">
+  <p class="eyebrow pass">Results</p>
+  <h2>Valid on honest sessions, and it finds the substitute</h2>
+
+  <h3>Closed models</h3>
+  <p>Lineup is confirmed on Sonnet and Sol with six substitute pairs, under hypotheses frozen before the data were generated: 80 honest sessions per claimed model, 40 sessions per pair, and <i>m</i> = 4 references from the official model after each of four audited turns, sampled at the same time as the replies. The honest false-positive rate is <span class="num">0.056</span> [<span class="num">0.025, 0.094</span>], under the preregistered bound of 0.10. Detection over all substitute sessions is <span class="num">0.81</span> [<span class="num">0.76, 0.85</span>]. An audit of four turns costs 16 reference calls, about $0.45 for Sonnet and $0.12 for Sol.</p>
+  <figure class="narrow">
+    <div class="plot"><img src="figs/closed.png" width="1495" height="837" loading="lazy" alt="Two line charts of Lineup's rejection rate against the number of audited turns, for claimed models Sonnet and Sol. Rejection of substitute sessions rises with each audited turn; honest sessions stay near 0.05."></div>
+    <figcaption>Closed claimed models: rejection rate of Lineup (neural score, <i>m</i> = 4, α = 0.05) vs. audited turns; honest sessions dashed (n = 80 per model, 40 per substitute pair).</figcaption>
+  </figure>
+
+  <h3>What Lineup adds, and what it does not</h3>
+  <p>Lineup does not undo the contagion. A passive threshold calibrated on contemporaneous honest sessions of the same configuration, which an auditor rarely has, reaches similar power with a strong score. What Lineup adds is validity without calibration data, robustness to weak scores, and aggregation over turns.</p>
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr><th rowspan="2">Score</th><th rowspan="2">Sessions</th><th class="c" colspan="2">Passive threshold</th><th class="c" colspan="2">Lineup</th></tr>
+        <tr><th class="c">k = 1</th><th class="c">k = 4</th><th class="c">k = 1</th><th class="c">k = 4</th></tr>
+      </thead>
+      <tbody>
+        <tr><th rowspan="2">Neural</th><td>substitutes detected</td><td class="c num">0.55</td><td class="c num">0.77</td><td class="c num">0.25</td><td class="c num"><strong>0.82</strong></td></tr>
+        <tr><td>honest flagged</td><td class="c num">0.07</td><td class="c num">0.09</td><td class="c num">0.07</td><td class="c num">0.05</td></tr>
+        <tr><th rowspan="2">N-gram</th><td>substitutes detected</td><td class="c num">0.38</td><td class="c num">0.55</td><td class="c num">0.20</td><td class="c num"><strong>0.75</strong></td></tr>
+        <tr><td>honest flagged</td><td class="c num">0.06</td><td class="c num">0.07</td><td class="c num">0.06</td><td class="c num">0.06</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="tnote">Closed models, passive detection vs. Lineup on the same sessions (<i>m</i> = 4, α = 0.05; post hoc analysis, not preregistered). The passive threshold is the 5% quantile of contemporaneous honest turns (<i>k</i> = 1) or summed scores (<i>k</i> = 4) of the other fold, its most favorable setting.</p>
+  <p style="margin-top:18px">The reference matters more than the statistic. Lineup-MMD, which replaces the rank by an MMD statistic with an RBF kernel on the neural classifier's embeddings, rejects every closed substitute session at <i>k</i> = 4 with an honest false-positive rate of <span class="num">0.05</span>, at the price of an embedding model.</p>
+
+  <h3>White-box proxies</h3>
+  <p>With open-weight models standing in for the claimed model, the per-turn rank is uniform over 340 honest sessions, and the session false-positive rate is <span class="num">0.02–0.07</span> at α = 0.05. With <i>m</i> = 4 references per turn, detection after four audited turns is <span class="num">0.89–0.95</span> for the neural and likelihood scores. In 16-turn conversations it reaches <span class="num">1.00</span> by <i>k</i> = 8.</p>
+  <div class="pair">
+    <figure>
+      <div class="plot"><img src="figs/cost_power.png" width="1494" height="792" loading="lazy" alt="Line charts of session detection after four audited turns against the number of references per turn, at alpha 0.05 and 0.01. Detection rises with more references and honest false-positive rates stay near the nominal level."></div>
+      <figcaption>Local proxies: detection by Lineup after <i>k</i> = 4 audited turns vs. references per turn (solid, mean of four substitute pairs) and false-positive rate of honest sessions (dashed).</figcaption>
+    </figure>
+    <figure>
+      <div class="plot"><img src="figs/random_replacement.png" width="1508" height="932" loading="lazy" alt="Line charts of rejection rate against audited turns when each later turn is replaced with probability epsilon. Full substitution is detected within a few turns; diluted substitution is detected more slowly; honest sessions stay low."></div>
+      <figcaption>Random per-request replacement with probability ε (Lineup with the neural score, <i>m</i> = 8).</figcaption>
+    </figure>
+  </div>
+
+  <h3>A relay that knows the score</h3>
+  <p>A relay that knows the audit score can sample several candidates from the substitute and return the one that looks most like the claimed model. On the local proxies, best-of-8 selection by the neural score lowers Lineup's detection with that score from <span class="num">0.90</span> to <span class="num">0.78</span>. The attack does not transfer to the likelihood score, which keeps <span class="num">0.95</span>, nor to Lineup-MMD, which detects every session under every attack. Keeping the score private, or auditing with a statistic that uses more than one direction of the reply, defeats it.</p>
+  <div class="pair">
+    <figure>
+      <div class="plot"><img src="figs/attack.png" width="1494" height="1017" loading="lazy" alt="Detection after four turns under adaptive relays: best of n candidates by the neural score for n from 1 to 8, best of 4 by the n-gram score, an imitation prompt, and a rewritten reply, for five variants of the test."></div>
+      <figcaption>Adaptive relays on the local proxies: detection after <i>k</i> = 4 turns (<i>m</i> = 4, α = 0.05, 320 sessions per condition, 95% seed-cluster CIs).</figcaption>
+    </figure>
+    <figure>
+      <div class="plot"><img src="figs/benign.png" width="1467" height="792" loading="lazy" alt="Bar chart of rejection rates for benign serving changes under the likelihood and neural scores. The neural score stays near the control for every change; the likelihood score rejects a temperature change in every session."></div>
+      <figcaption>Rejection of benign serving changes by Lineup (<i>k</i> = 4, α = 0.05; mean of two proxies). Classifier scores test which model serves; likelihoods test the exact serving configuration.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="wrap" id="which-audit">
+  <div class="col">
+    <p class="eyebrow">Summary</p>
+    <h2>Which audit to use</h2>
+    <p>Passive classifiers are free but miss camouflaged substitutes. Probes are robust to camouflage but recognizable and, with fresh references, unfair to honest relays. Lineup needs <i>m</i> × <i>k</i> official calls per audited session but no threshold, no white-box access and no special requests.</p>
+  </div>
+  <div class="tablewrap">
+    <table class="methods">
+      <thead>
+        <tr><th>Method</th><th>Camouflaged substitute</th><th>Honest model on long history</th><th>Requires</th><th>Visible to relay</th></tr>
+      </thead>
+      <tbody>
+        <tr><th>Passive classifier, fixed threshold</th><td class="bad">missed (0.54–0.72, k = 1)</td><td>ok</td><td>text only</td><td>no</td></tr>
+        <tr><th class="sub">+ handoff training</th><td>seen substitutes only</td><td>ok</td><td>handoff data of the substitute</td><td>no</td></tr>
+        <tr><th class="sub">contemporaneous calibration</th><td>0.77 (closed, k = 4)</td><td>ok (0.09)</td><td>honest sessions of same config.</td><td>no</td></tr>
+        <tr><th>Random-number probes, fresh reference</th><td>detected (1.00)</td><td class="bad">flagged (0.24–1.00 in 5/9 models)</td><td>fresh samples</td><td>yes (0.98)</td></tr>
+        <tr><th>Random-number probes, official matched reference</th><td>detected (0.89–1.00)</td><td>ok</td><td>official calls</td><td>yes</td></tr>
+        <tr><th>MET-style MMD, fresh reference</th><td>–</td><td class="bad">flagged (0.55–1.00, 9/9 models)</td><td>fresh samples</td><td>yes</td></tr>
+        <tr><th>KBF-style probes, own calibration</th><td>detected (0.97)</td><td>ok (0.03); fresh quantile 0.11–0.25</td><td>per-model enrollment</td><td>hard (0.00–0.40)</td></tr>
+        <tr class="ours"><th>Lineup (same-history rank test)</th><td class="good">detected (0.81 closed, 0.9–1.0 local; k = 4)</td><td class="good">ok (0.056)</td><td>m × k official calls</td><td>no</td></tr>
+        <tr class="ours"><th class="sub">vs. best-of-8 relay that knows the neural score</th><td>0.78 (neural), 0.95 (likelihood); local</td><td>–</td><td>–</td><td>–</td></tr>
+        <tr class="ours"><th>Lineup-MMD, embedding kernel</th><td class="good">detected (1.00 closed, k = 4; 1.00 vs. best-of-8)</td><td class="good">ok (0.05)</td><td>+ embedding model, k ≥ 2</td><td>no</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="tnote">Audit methods for mid-conversation substitution, with the evidence from the paper.</p>
+</section>
+
+<section class="wrap" id="practice">
+  <p class="eyebrow">In practice</p>
+  <h2>Three rules for running the audit</h2>
+  <ul class="points">
+    <li><strong>Sample the references concurrently with the audited turn</strong>, with the same configuration. Providers are not stationary: in an earlier run whose references were sampled two to four days after the replies, 3 of 24 honest Sonnet sessions were rejected.</li>
+    <li><strong>Choose the score for what should count as a deviation.</strong> Classifier scores test which model serves; likelihoods test the exact serving configuration. Keep the score private.</li>
+    <li><strong>Fix the combination in advance</strong>: Stouffer for full substitution, Fisher for diluted substitution.</li>
+  </ul>
+  <h3>Limitations</h3>
+  <p>The study covers chat. Coding agents, the most common use of relays, have long system prompts and execute tools, and were tested only in a small pilot whose tools were never executed. Two closed claimed models are audited, and the substitutes are a convenience set of current models. The test needs several audited turns per session and <i>m</i> × <i>k</i> official calls, and how long references stay exchangeable with the replies was not measured, so contemporaneous sampling is a premise of the test. The paper lists the full set.</p>
+</section>
+
+<section class="wrap" id="bibtex">
+  <p class="eyebrow">Cite</p>
+  <h2>BibTeX</h2>
+  <div class="bib">
+    <button type="button" id="copybib">Copy</button>
+<pre id="bib">@misc{tian2026contagious,
+  title         = {Contagious Fingerprints: When LLMs Inherit Another Model's Identity},
+  author        = {Tian, Zailong},
+  year          = {2026},
+  eprint        = {2611.18104},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url           = {https://arxiv.org/abs/2611.18104}
+}</pre>
+  </div>
+</section>
+
+</main>
+
+<footer class="wrap">
+  <p>© 2026 <a href="../">Zailong Tian</a>. Figures and numbers are from the paper, <a href="https://arxiv.org/abs/2611.18104">arXiv:2611.18104</a>.</p>
+</footer>
+
+<script>
+(function () {
+  var M = 4, ALPHA = 0.05;
+  var CRIT = { 1: 5.991, 2: 9.488, 3: 12.592, 4: 15.507 }; // 0.95 quantile of chi-square with 2k d.f.
+  var PRESETS = { out: [0, 0, 1, 0], in: [2, 4, 1, 3] };
+  var k = 4, pos = PRESETS.out.slice(), V = [0.5, 0.5, 0.5, 0.5], randomV = false;
+
+  var rows = document.getElementById('rows');
+  var kbtns = document.getElementById('kbtns');
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  for (var i = 1; i <= 4; i++) {
+    (function (n) {
+      var b = el('button', null, String(n));
+      b.type = 'button';
+      b.addEventListener('click', function () { k = n; render(); });
+      kbtns.appendChild(b);
+      kbtns.appendChild(document.createTextNode(' '));
+    })(i);
+  }
+
+  function render() {
+    Array.prototype.forEach.call(kbtns.querySelectorAll('button'), function (b, idx) {
+      b.setAttribute('aria-pressed', String(idx + 1 === k));
+    });
+    rows.textContent = '';
+    var T = 0;
+    for (var t = 0; t < 4; t++) {
+      var active = t < k;
+      // no ties in the toy: u = (#references below the reply + V) / (m + 1)
+      var u = (pos[t] + V[t]) / (M + 1);
+      if (active) T += -2 * Math.log(u);
+
+      var row = el('div', 'row' + (active ? '' : ' off'));
+      var tl = el('div', 'tl');
+      tl.appendChild(el('span', null, 'turn '));
+      tl.appendChild(document.createTextNode(String(t + 5)));
+      row.appendChild(tl);
+
+      var slots = el('div', 'slots');
+      for (var s = 0; s <= M; s++) {
+        (function (t, s) {
+          var isReply = s === pos[t];
+          var b = el('button', 'slot' + (isReply ? ' reply' : ''), isReply ? 'reply' : 'ref');
+          b.type = 'button';
+          b.disabled = !active;
+          b.setAttribute('aria-label', 'Turn ' + (t + 5) + ': place the reply above ' + s + ' of ' + M + ' references');
+          b.setAttribute('aria-pressed', String(isReply));
+          b.addEventListener('click', function () { pos[t] = s; render(); });
+          slots.appendChild(b);
+        })(t, s);
+      }
+      row.appendChild(slots);
+      row.appendChild(el('div', 'u', active ? 'u = ' + u.toFixed(2) : '–'));
+      rows.appendChild(row);
+    }
+
+    // survival function of chi-square with 2k d.f. at T
+    var x = T / 2, sum = 0, term = 1;
+    for (var j = 0; j < k; j++) { if (j > 0) term *= x / j; sum += term; }
+    var p = Math.exp(-x) * sum;
+    var reject = p < ALPHA;
+
+    document.getElementById('vT').textContent = T.toFixed(2);
+    document.getElementById('vC').textContent = CRIT[k].toFixed(2);
+    document.getElementById('vP').textContent = p < 0.001 ? '< 0.001' : p.toFixed(3);
+    var out = document.getElementById('vOut');
+    out.textContent = reject ? 'Rejected at α = 0.05: not the claimed model' : 'Not rejected at α = 0.05';
+    out.className = 'out ' + (reject ? 'rej' : 'keep');
+
+    var note = randomV
+      ? 'V is drawn uniformly at random for each turn, as in the test. '
+      : 'V is fixed at 0.5 here so the display is stable; the test draws it uniformly at random. ';
+    if (k === 1) note += 'With one audited turn and four references, no relay is rejected in more than (m + 1)α = 0.25 of sessions (Proposition 2).';
+    else note += 'Set k to 1 to see the single-turn bound of Proposition 2.';
+    document.getElementById('vNote').textContent = note;
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-preset]'), function (b) {
+    b.addEventListener('click', function () {
+      pos = PRESETS[b.getAttribute('data-preset')].slice();
+      V = [0.5, 0.5, 0.5, 0.5]; randomV = false;
+      render();
+    });
+  });
+  document.getElementById('drawv').addEventListener('click', function () {
+    V = V.map(function () { return Math.random(); }); randomV = true;
+    render();
+  });
+
+  var copy = document.getElementById('copybib');
+  copy.addEventListener('click', function () {
+    var text = document.getElementById('bib').textContent;
+    var done = function () { copy.textContent = 'Copied'; setTimeout(function () { copy.textContent = 'Copy'; }, 1600); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () {});
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

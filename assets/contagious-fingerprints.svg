@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#101A26"/>
+      <stop offset="1" stop-color="#22384E"/>
+    </linearGradient>
+    <pattern id="stain" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="22" height="22" fill="#D9584C"/>
+      <rect width="9" height="22" fill="#5B9BDF"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="630" rx="28" fill="url(#bg)"/>
+
+  <text x="84" y="150" fill="#FFFFFF" font-family="Arial, Helvetica, sans-serif" font-size="72" font-weight="700">Contagious Fingerprints</text>
+  <text x="88" y="208" fill="#C9D8E6" font-family="Arial, Helvetica, sans-serif" font-size="32">When LLMs Inherit Another Model's Identity</text>
+
+  <g font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="700" text-anchor="middle">
+    <g fill="#5B9BDF">
+      <rect x="88" y="300" width="112" height="112" rx="16"/>
+      <rect x="214" y="300" width="112" height="112" rx="16"/>
+      <rect x="340" y="300" width="112" height="112" rx="16"/>
+      <rect x="466" y="300" width="112" height="112" rx="16"/>
+    </g>
+    <g fill="url(#stain)">
+      <rect x="622" y="300" width="112" height="112" rx="16"/>
+      <rect x="748" y="300" width="112" height="112" rx="16"/>
+      <rect x="874" y="300" width="112" height="112" rx="16"/>
+      <rect x="1000" y="300" width="112" height="112" rx="16"/>
+    </g>
+    <g fill="#0E1722">
+      <text x="144" y="370">1</text>
+      <text x="270" y="370">2</text>
+      <text x="396" y="370">3</text>
+      <text x="522" y="370">4</text>
+    </g>
+    <g fill="#FFFFFF" stroke="#0E1722" stroke-width="7" paint-order="stroke" stroke-linejoin="round">
+      <text x="678" y="370">5</text>
+      <text x="804" y="370">6</text>
+      <text x="930" y="370">7</text>
+      <text x="1056" y="370">8</text>
+    </g>
+  </g>
+
+  <path d="M600 268v176" stroke="#FFFFFF" stroke-width="4" stroke-dasharray="10 10" opacity="0.75"/>
+  <text x="600" y="252" fill="#FFFFFF" opacity="0.85" font-family="Arial, Helvetica, sans-serif" font-size="24" text-anchor="middle">handoff</text>
+
+  <g font-family="Arial, Helvetica, sans-serif" font-size="28">
+    <text x="88" y="466" fill="#9CC4EE">turns 1–4: the claimed model</text>
+    <text x="622" y="466" fill="#F2A199">turns 5–8: a cheaper substitute,</text>
+    <text x="622" y="502" fill="#F2A199">wearing the claimed model's style</text>
+  </g>
+
+  <text x="88" y="572" fill="#C9D8E6" font-family="Arial, Helvetica, sans-serif" font-size="26">Lineup: audit each reply against references drawn on the same history</text>
+</svg>

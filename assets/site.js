@@ -67,9 +67,9 @@ const collapsePublications = document.querySelector('#collapse-publications');
 const normalize = text => text.normalize('NFKD').toLowerCase().trim();
 const searchTexts = papers.map(paper => normalize(paper.textContent));
 const topicPapers = {
-  reliability: [2, 4, 5],
-  adaptation: [0, 3],
-  reasoning: [1, 2, 6]
+  reliability: [1, 3, 5, 6],
+  adaptation: [0, 4],
+  reasoning: [2, 3, 7]
 };
 const topicNames = {
   reliability: 'Evaluation & reliability',

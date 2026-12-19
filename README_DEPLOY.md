@@ -20,6 +20,10 @@
 │   ├── results-data.js
 │   ├── assets/                # 方法图、实验图表、论文 PDF 和 LaTeX 源文件
 │   └── .nojekyll
+├── contagious-fingerprints/   # Contagious Fingerprints 论文网站（单页，无构建）
+│   ├── index.html             # 内容、样式和交互演示都在这一个文件里
+│   ├── figs/                  # 论文原图（由 arXiv 源文件的 PDF 渲染为 PNG）
+│   └── og.png                 # 分享预览图
 ├── .github/workflows/pages.yml # GitHub Pages 自动部署
 ├── .nojekyll
 ├── .gitignore
@@ -43,8 +47,9 @@
 
 - 个人主页：https://tttiantt.github.io/
 - LoRA-Norm 论文网站：https://tttiantt.github.io/lora-norm/
+- Contagious Fingerprints 论文网站：https://tttiantt.github.io/contagious-fingerprints/
 
-之后推送到 `main` 会自动重新部署。工作流仅发布 `index.html`、`.nojekyll`、`assets/` 和 `lora-norm/`，不会发布 `preview/` 或 `backups/`。手动上传时也无需上传这两个目录。
+之后推送到 `main` 会自动重新部署。工作流仅发布 `index.html`、`.nojekyll`、`assets/`、`lora-norm/` 和 `contagious-fingerprints/`，不会发布 `preview/` 或 `backups/`。手动上传时也无需上传这两个目录。
 
 macOS 按 **Command + Shift + .** 显示隐藏文件，上传时注意包含 `.github/` 和 `.nojekyll`。本地 `.git/` 与 `.DS_Store` 不需要上传；配套 ZIP 已排除这两项。
 
