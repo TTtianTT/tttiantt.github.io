@@ -255,7 +255,6 @@ nav .nav-contact:hover { background: var(--green-light); }
 .school-logo, .organization-logo { display: flex; justify-content: center; align-items: center; width: 100%; height: 58px; padding: 8px 9px; background: #fffef9; border: 1px solid #dce1d5; border-radius: 5px; }
 .school-logo img, .organization-logo img { width: 100%; height: 100%; object-fit: contain; }
 .school-logo--dark, .organization-logo--dark { background: var(--green); border-color: var(--green); }
-.organization-logo--smu { background: transparent; border-color: transparent; padding: 3px 0; }
 .education-details, .experience-details { min-width: 0; }
 .education-details>p, .experience-details>p { font-size: 12px; line-height: 1.8; margin-top: 6px; }
 
@@ -740,4 +739,38 @@ nav .nav-contact:hover { background: var(--green-light); }
   .paper-visual { padding: 5px; }
   .section-heading h2, .about-section h2, .contact-section h2 { font-size: 30px; }
   .contact-section { margin-top: 30px; padding-block: 25px; }
+}
+
+/* Polish pass, December 2026: alignment, legibility and small consistency fixes. */
+:root { --numerals: Charter, 'Bitstream Charter', 'Palatino Linotype', Palatino, 'Book Antiqua', 'Times New Roman', serif; }
+/* Georgia's old-style figures read as letters at display size ("3ooK", "1o"). */
+.corpus-note strong, .visitor-summary strong, .paper-number { font-family: var(--numerals); }
+.corpus-note strong { letter-spacing: -.04em; }
+/* Keep the last word of a title or paragraph from sitting alone on its line. */
+h2, h3, h4, .feature-subtitle { text-wrap: balance; }
+p, li { text-wrap: pretty; }
+/* One disclosure mark for every expandable list. */
+.older-news summary, .more-publications>summary { display: flex; align-items: center; gap: 9px; list-style: none; }
+.older-news summary::-webkit-details-marker, .more-publications>summary::-webkit-details-marker { display: none; }
+.older-news summary::before, .more-publications>summary::before { content: '+'; font-size: 1.3em; font-weight: 400; line-height: 1; transition: transform .2s; }
+.older-news[open] summary::before, .more-publications[open]>summary::before { transform: rotate(45deg); }
+.more-publications-count { margin-left: 5px; }
+@media (hover: hover) {
+  .portrait-frame { transition: transform .35s ease, box-shadow .35s ease; }
+  .portrait-decoration { transition: transform .5s ease; }
+  .hero-portrait:hover .portrait-frame { transform: rotate(0deg) translateY(-4px); box-shadow: 0 24px 44px -24px #3c4c3560; }
+  .hero-portrait:hover .portrait-decoration { transform: rotate(45deg); }
+}
+@media screen and (min-width: 681px) {
+  /* The two spotlight cards share one baseline for captions, labels and titles. */
+  .feature-visual { display: flex; flex-direction: column; }
+  .feature-visual .visual-caption { margin-top: auto; }
+  .feature-meta { min-height: 28px; }
+}
+@media (max-width: 680px) {
+  .hero-footnote { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .hero-footnote>span { max-width: none; font-size: 9px; line-height: 1.7; letter-spacing: .1em; }
+  .institution-logo, .institution-logo--wide { width: 112px; }
+  .diagram-label { font-size: 20px; }
+  .visual-caption { font-size: 8.5px; }
 }
